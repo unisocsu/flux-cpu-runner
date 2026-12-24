@@ -1,0 +1,8 @@
+# Intentionally empty.
+#
+# flux-cpu-runner is built entirely on the Python standard library
+# (argparse, subprocess, urllib.request, zipfile, pathlib, json) so that
+# running it requires nothing beyond a stock Python 3.9+ install on a
+# machine with no internet access to PyPI.
+#
+# If you later add dependencies, pin them here.

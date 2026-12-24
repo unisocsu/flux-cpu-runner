@@ -1,0 +1,47 @@
+# Model weights — large, re-downloadable via download_models.py
+*.gguf
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+
+# Pre-built sd.cpp binaries / native libs
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Generated images
+output/*.png
+output/*.jpg
+output/*.jpeg
+output/*.webp
+
+# Keep the folder structure in git even though contents are ignored
+!bin/.gitkeep
+!models/.gitkeep
+!output/.gitkeep
+
+# Download/extraction scratch space
+*.part
+*.zip
+*.download
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
