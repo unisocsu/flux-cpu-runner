@@ -27,9 +27,10 @@ matters for this job:
 - **Cross-run cost is identical.** Since the heavy lifting happens inside
   `sd-cli.exe`, the wrapper's own startup time (tens of milliseconds either
   way) is noise next to a multi-second-to-multi-minute image generation.
-- **Distribution is still easy.** If you want a single `.exe` with no Python
-  install required, run `pyinstaller --onefile run.py` once you're happy with
-  it (see [Packaging as a standalone .exe](#packaging-as-a-standalone-exe)).
+- **Distribution is still easy.** This repo ships a `gui.py` + `build_exe.py`
+  that package a single `FluxCpuRunner.exe` with the engine bundled inside
+  (see [Packaged `FluxCpuRunner.exe`](#packaged-fluxcpurunnerexe-no-python-required-gui-engine-bundled)),
+  so "no Python required" doesn't cost anything either.
 
 Rust would be the right call if this wrapper were doing CPU-bound work itself
 (image post-processing, a custom sampler, etc.) — it isn't, so it isn't.
@@ -42,6 +43,9 @@ Rust would be the right call if this wrapper were doing CPU-bound work itself
 - ~16 GB free disk space for the model files below.
 - No GPU driver, no CUDA, no Vulkan — the CPU-only build of
   `stable-diffusion.cpp` is used.
+
+Prefer a GUI with the engine already bundled in, no Python install needed?
+Jump to [Packaged `FluxCpuRunner.exe`](#packaged-fluxcpurunnerexe-no-python-required-gui-engine-bundled).
 
 ## Quick start
 
@@ -149,25 +153,85 @@ ship an SD1.5-LCM download helper — point `--model` at any SD1.5-LCM
 Hugging Face's `latent-consistency` or community LCM-LoRA-merged SD1.5
 checkpoints).
 
-## Packaging as a standalone .exe
+## Packaged `FluxCpuRunner.exe` (no Python required, GUI, engine bundled)
+
+For anyone who just wants to **download one file, run it, pick a model, and
+generate** — without installing Python or touching a command line — this
+repo also ships a small tkinter GUI (`gui.py`) and a build script
+(`build_exe.py`) that bundles the stable-diffusion.cpp CPU engine binary
+*inside* the `.exe` itself via PyInstaller.
+
+### Get a pre-built .exe (no building required)
+
+Every push to `main` is built automatically on a real Windows GitHub Actions
+runner (see `.github/workflows/build-windows-exe.yml`) and uploaded as a
+workflow artifact. Pushing a tag like `v1.0.0` additionally **attaches
+`FluxCpuRunner.exe` to a GitHub Release**:
+
+```powershell
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+A minute or two later, `FluxCpuRunner.exe` appears on the repo's
+[Releases page](https://github.com/unisocsu/flux-cpu-runner/releases). From
+there, the whole workflow is:
+
+1. Download `FluxCpuRunner.exe` and run it (no install step needed — it's a
+   single self-contained executable with the sd.cpp CPU engine already
+   inside it).
+2. Click **"Diffusion model (.gguf)" → Browse…** and pick your
+   `flux1-schnell-q4_k_s.gguf` (or another FLUX gguf). The app automatically
+   looks for a matching `clip_l.safetensors`, `t5xxl*.gguf`/`.safetensors`,
+   and `ae.safetensors` in the same folder and fills them in; override any
+   of them by hand if needed. If you don't have the model files yet, click
+   **"Download FLUX.1 Schnell models…"** to fetch all four into a folder
+   you choose.
+3. Type a prompt, leave the FLUX.1 Schnell defaults (4 steps, CFG 1.0,
+   euler, 1024×1024) or adjust them, and click **Generate**. The image
+   lands in the output folder shown (opened with **"Open output folder"**).
+
+The model weight files are **not** bundled into the .exe (they're several
+GB each — see [What `download_models.py` fetches](#what-download_modelspy-fetches)
+for sizes) — only the ~20 MB sd.cpp engine is. You supply the `.gguf`/
+`.safetensors` files yourself, exactly as you asked.
+
+### Build it yourself
 
 ```powershell
 pip install pyinstaller
-pyinstaller --onefile run.py
+python download_models.py --skip-models   # fetches bin\sd-cli.exe / sd.exe
+python build_exe.py                        # -> dist\FluxCpuRunner.exe
 ```
 
-The resulting `dist\run.exe` still looks for `bin\`, `models\`, `output\`
-relative to **its own folder** at runtime (not relative to where you launch
-it from), so keep it next to those directories, or pass `--bin-dir` /
-`--models-dir` explicitly.
+`build_exe.py` auto-discovers whatever is in `bin\` and passes each file to
+PyInstaller as `--add-binary ...;bin`, so it bundles `sd-cli.exe` **or**
+legacy `sd.exe` (plus `stable-diffusion.dll` if present) without needing to
+know the exact filenames in advance. `run.py` is frozen-aware: when running
+inside the packaged `.exe`, it reads the engine from the temporary bundle
+folder PyInstaller extracts to (`sys._MEIPASS\bin`), but keeps `models\` and
+`output\` next to the `.exe` itself (not in that temp folder, which is wiped
+after every run) so your downloaded models and generated images persist
+between runs.
+
+You can also package the plain CLI the same way if you prefer it over the
+GUI:
+
+```powershell
+pyinstaller --onefile --add-binary "bin\sd-cli.exe;bin" run.py
+```
 
 ## Repository layout
 
 ```
 flux-cpu-runner/
-├── run.py                 # the wrapper — builds and runs the sd-cli.exe command
+├── run.py                  # CLI wrapper — builds and runs the sd-cli.exe command
+├── gui.py                  # tkinter GUI front-end (packaged into FluxCpuRunner.exe)
 ├── download_models.py      # fetches bin/sd-cli.exe + models/*.gguf,*.safetensors
+├── build_exe.py            # PyInstaller build script, bundles the engine into the .exe
 ├── requirements.txt        # intentionally empty — stdlib only
+├── .github/workflows/
+│   └── build-windows-exe.yml  # builds FluxCpuRunner.exe on windows-latest CI
 ├── bin/                    # sd-cli.exe / sd.exe + stable-diffusion.dll (not committed)
 ├── models/                 # *.gguf / *.safetensors weights (not committed)
 ├── output/                 # generated images (not committed)

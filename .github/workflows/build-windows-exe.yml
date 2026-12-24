@@ -1,0 +1,57 @@
+name: Build Windows exe
+
+# Builds FluxCpuRunner.exe (gui.py + the bundled stable-diffusion.cpp CPU
+# engine) on a real windows-latest runner, so nobody needs a Windows
+# machine locally just to produce a working .exe.
+#
+# - Every push to main: builds and uploads a workflow artifact you can grab
+#   from the Actions tab.
+# - Pushing a tag like "v1.0.0": additionally attaches the .exe to a
+#   GitHub Release, so end users can just go to the Releases page,
+#   download FluxCpuRunner.exe, and run it -- no build step on their side.
+#
+# Model weights (the multi-GB .gguf/.safetensors files) are intentionally
+# NOT bundled here -- only the small (~20 MB) sd.cpp CPU engine is. Users
+# get the model files either via the app's own
+# "Download FLUX.1 Schnell models..." button, or by pointing it at files
+# they already have.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies
+        run: pip install pyinstaller
+
+      - name: Fetch stable-diffusion.cpp CPU engine (binary only, no models)
+        run: python download_models.py --skip-models
+
+      - name: Build FluxCpuRunner.exe
+        run: python build_exe.py
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FluxCpuRunner-windows
+          path: dist/FluxCpuRunner.exe
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/FluxCpuRunner.exe

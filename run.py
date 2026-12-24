@@ -22,9 +22,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
-DEFAULT_BIN_DIR = ROOT / "bin"
-DEFAULT_MODELS_DIR = ROOT / "models"
-DEFAULT_OUTPUT_DIR = ROOT / "output"
+# When this file is bundled by PyInstaller (see build_exe.py / gui.py), the
+# engine binaries (bin/sd-cli.exe, stable-diffusion.dll, ...) are unpacked
+# into a temporary folder at sys._MEIPASS -- that's where we must look for
+# them. models/ and output/ must NOT live there: _MEIPASS is wiped after
+# each run, so they default to the folder the .exe itself lives in instead,
+# which is stable across runs.
+if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+    _BUNDLE_DIR = Path(sys._MEIPASS)          # read-only, per-run temp copy
+    _APP_DIR = Path(sys.executable).resolve().parent  # next to the .exe
+else:
+    _BUNDLE_DIR = ROOT
+    _APP_DIR = ROOT
+
+DEFAULT_BIN_DIR = _BUNDLE_DIR / "bin"
+DEFAULT_MODELS_DIR = _APP_DIR / "models"
+DEFAULT_OUTPUT_DIR = _APP_DIR / "output"
 
 # Default FLUX.1 Schnell model filenames (see download_models.py)
 FLUX_DIFFUSION_MODEL = "flux1-schnell-q4_k_s.gguf"
